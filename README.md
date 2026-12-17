@@ -20,6 +20,7 @@ Seedance 2.5 和 2.0 的提示词写法不一样。这个 skill 按 2.5 的能�
 - 分段提示词：四段式公式，素材描述、一句话概述、时间轴情节、全局补充。
 - 风险自检：手部特写、口型同步、穿门转场等高风险镜头提前标记。
 - 机械校验：附带脚本检查时间戳、总时长、参考绑定和禁止项。
+- **参考视频反推**（v0.3.0 新增）：给一条参考视频，自动探针切镜、生成故事板与逐镜三联帧，拆出镜头语言、节奏曲线和声音进出点，再映射成 Seedance 2.5 四段式提示词；支持换主体改编，人物换成自己的资产锁。
 
 ## 安装
 
@@ -48,7 +49,7 @@ cp -r skills/seedance-ai-film-yhy ~/.claude/skills/
 
 你会得到：生成设置建议、可直接粘贴的提示词、资产锁、风险自检。完整示例见 [examples/rainy-cafe.md](examples/rainy-cafe.md)。
 
-也可以直接丢一条现有提示词，让它按 2.5 规范优化和审计。
+也可以直接丢一条现有提示词，让它按 2.5 规范优化和审计；或丢一条参考视频，让它拆镜反推成 Seedance 提示词（探针脚本：`skills/seedance-ai-film-yhy/scripts/reverse_probe.py`，零依赖，只需 ffmpeg）。
 
 ## 校验脚本
 
@@ -61,6 +62,8 @@ python3 skills/seedance-ai-film-yhy/scripts/validate_prompt.py prompt.txt --dura
 ## 资料来源
 
 规格和公式依据即梦官方手册整理并改写：[即梦 Seedance 2.5 使用手册](https://jimeng.jianying.com/tutorials/seedance-2-5)。平台规则变化时以官方手册为准。
+
+参考视频反推拆解的方法受开源项目 [GPT-code-video-skills](https://github.com/zhenbai123/GPT-code-video-skills)（MIT）与 rea-video 的逆向拆解思路启发，相关文件为面向 Seedance 2.5 的原创改写。
 
 ## 许可证
 

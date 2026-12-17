@@ -1,6 +1,6 @@
 ---
 name: seedance-ai-film-yhy
-description: Write, optimize, and audit prompts specifically for Seedance 2.5 on Jimeng or Dreamina, including AI film scripts, 4-30s timeline prompts, 30-180s ultra-long prompts, multimodal reference binding, dialogue and native audio, video extension, and smart editing. Use whenever the user mentions Seedance 2.5, Jimeng video prompts, AI film storyboards, or wants a prompt rewritten for Seedance.
+description: Write, optimize, and audit prompts specifically for Seedance 2.5 on Jimeng or Dreamina, including AI film scripts, 4-30s timeline prompts, 30-180s ultra-long prompts, multimodal reference binding, dialogue and native audio, video extension, smart editing, and reverse breakdown of a reference video into Seedance prompts. Use whenever the user mentions Seedance 2.5, Jimeng video prompts, AI film storyboards, or wants a prompt rewritten for Seedance.
 ---
 
 # Seedance 2.5 Prompt Director
@@ -15,6 +15,7 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 智能编辑：写清改什么、从 A 到 B、生效时间段、哪些必须保持不变。
 - 首尾帧：首帧定构图和身份，提示词只写中间运动、声音和到达尾帧的路径。
 - 纯音频驱动：音频定声线、节奏或台词，画面描述仍要完整，不要只写声音。
+- 参考视频反推：用户给参考视频想复刻或改编镜头语言时，先探针切镜、逐镜拆解，再映射成四段式提示词，见 references/reverse-breakdown.md。
 
 模式、时长、画幅、分辨率在生成界面或 API 里设置。常规提示词不要重复堆参数；超长模式在开头重述时长和画幅。
 
@@ -117,3 +118,4 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 公式和模板：[references/prompt-formulas.md](references/prompt-formulas.md)
 - 故障排查：[references/troubleshooting.md](references/troubleshooting.md)
 - 输出模板：[references/output-template.md](references/output-template.md)
+- 参考视频反推拆解：[references/reverse-breakdown.md](references/reverse-breakdown.md)

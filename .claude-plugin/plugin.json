@@ -2,7 +2,7 @@
   "author": {
     "name": "yhy"
   },
-  "description": "Prompt writing, optimization, and auditing specifically for Seedance 2.5 on Jimeng or Dreamina: timeline prompts, multimodal reference binding, native audio and dialogue, ultra-long video, extension, and smart editing.",
+  "description": "Prompt writing, optimization, auditing, and reference-video reverse breakdown specifically for Seedance 2.5 on Jimeng or Dreamina: timeline prompts, multimodal reference binding, native audio and dialogue, ultra-long video, extension, smart editing, and shot-by-shot breakdown of a reference video into Seedance prompts.",
   "keywords": [
     "seedance-2.5",
     "seedance",
@@ -14,5 +14,5 @@
   ],
   "license": "MIT",
   "name": "seedance-2-5-prompt-director-yhy",
-  "version": "0.2.0"
+  "version": "0.3.0"
 }
