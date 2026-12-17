@@ -3,10 +3,20 @@
 
 Usage:
     python3 validate_prompt.py prompt.txt [--duration 30]
+    python3 validate_prompt.py detail.txt --duration 30 --mode director
+    python3 validate_prompt.py feed.txt --duration 30 --mode feedable
     cat prompt.txt | python3 validate_prompt.py --duration 30
 
 Checks timestamps, reference binding, dialogue placement hints, and
-global prohibitions. It cannot judge creative quality.
+global prohibitions. --mode director adds density checks for the
+director's breakdown (about 300 Chinese characters per second, required
+fields per segment, no bare vague words). --mode feedable checks the
+paste-ready length tiers (about 500 / 2000 / 20000 characters).
+Density problems are warnings, not hard failures. Continuity checks
+warn when start/end state, axis, eyeline, left/right hand, prop state,
+or emotion signals are missing, and when bare emotion adjectives
+（悲伤地/愤怒地 etc.) appear without observable signals nearby.
+It cannot judge creative quality.
 """
 
 import argparse
@@ -15,12 +25,125 @@ import sys
 
 TIMESTAMP = re.compile(r"(\d+(?:\.\d+)?)\s*[-–—~]\s*(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
 REFERENCE = re.compile(r"@\s*(图片|图|视频|音频|Image|Video|Audio)\s*(\d+)", re.IGNORECASE)
+SEGMENT = re.compile(r"(\d+(?:\.\d+)?)\s*[-–—~]\s*(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
+
+# Director-mode required fields: label -> keywords, any one hit counts.
+REQUIRED_FIELDS = {
+    "景别": ["特写", "近景", "中景", "全景", "远景"],
+    "焦段感": ["mm", "焦段", "广角", "长焦"],
+    "机位": ["机位", "贴地", "平视", "俯拍", "仰拍", "过肩", "腰高", "膝高"],
+    "运镜": ["推", "拉", "摇", "横移", "跟拍", "环绕", "固定机位", "运镜"],
+    "构图": ["构图", "三分", "留白", "前景", "纵深"],
+    "动作/表情/视线": ["视线", "表情", "眉头", "嘴角", "抬手", "转身", "步"],
+    "服装道具": ["服装", "风衣", "外套", "道具", "手里", "握"],
+    "环境": ["环境", "背景", "地面", "雨", "雾", "街道", "室内"],
+    "光线": ["光源", "色温", "暖光", "冷光", "逆光", "明暗比", "K "],
+    "色彩": ["色彩", "色调", "冷暖", "饱和"],
+    "声音": ["环境声", "音效", "台词", "音乐", "雨声", "声"],
+    "转场": ["转场", "切镜", "硬切", "叠化", "遮罩", "不切镜", "一镜到底"],
+    "禁止项": ["不要", "禁止", "不能出现"],
+}
+VAGUE_WORDS = ["电影感", "氛围感", "高级感", "唯美", "震撼", "流畅的运镜"]
+EMOTION_WORDS = ["悲伤地", "愤怒地", "开心地", "深情地", "绝望地", "感动地", "痛苦地", "焦急地"]
+SIGNAL_HINTS = ["视线", "眼神", "眨眼", "嘴角", "喉结", "呼吸", "手指", "攥", "肩膀", "下颌", "眉头", "吞咽"]
+CONTINUITY_FIELDS = {
+    "起始状态": ["起始状态", "段首状态", "开始时"],
+    "结束状态": ["结束状态", "段末状态", "结尾状态"],
+    "轴线/左右": ["轴线", "画面左", "画面右"],
+    "视线方向": ["视线"],
+    "左右手": ["左手", "右手"],
+    "物品状态": ["台账", "杯柄", "朝向", "满杯", "合拢", "开着", "关着", "状态"],
+    "情绪信号": SIGNAL_HINTS,
+}
+PARAM_HINTS = ["mm", "K", "色温", "明暗比", "三分", "贴地", "平视", "俯拍", "仰拍"]
+
+
+def char_count(text: str) -> int:
+    return len(re.sub(r"\s+", "", text))
+
+
+def density_checks(text: str, duration: float | None, mode: str) -> list[str]:
+    warnings: list[str] = []
+    chars = char_count(text)
+    if mode == "director":
+        if duration:
+            floor = int(duration * 270)  # ~300 chars/s target, -10% tolerance
+            target = int(duration * 300)
+            if chars < floor:
+                warnings.append(
+                    f"详案密度不足：{chars} 字，{duration:g}s 目标约 {target} 字"
+                    f"（约300字/秒，下限 {floor} 字）。多半有机位、光线、声音没交代，补参数不要凑形容词。"
+                )
+            else:
+                warnings.append(f"详案密度：{chars} 字，约 {chars / duration:.0f} 字/秒。")
+        # Per-segment required-field check.
+        parts = SEGMENT.split(text)
+        # split yields [pre, start, end, body, start, end, body, ...]
+        for i in range(1, len(parts) - 2, 3):
+            label = f"{parts[i]}-{parts[i + 1]}s"
+            body = parts[i + 2]
+            missing = [
+                name for name, kws in REQUIRED_FIELDS.items()
+                if not any(kw in body for kw in kws)
+            ]
+            if missing:
+                warnings.append(f"{label} 段缺必填项：{'、'.join(missing)}。")
+        for word in VAGUE_WORDS:
+            for m in re.finditer(re.escape(word), text):
+                window = text[max(0, m.start() - 40): m.end() + 40]
+                if not any(h in window for h in PARAM_HINTS):
+                    warnings.append(f"虚词「{word}」附近没有可执行参数（焦段/色温/光比/构图），落到数值再交付。")
+                    break
+    elif mode == "feedable":
+        if chars > 20000:
+            warnings.append(f"可投喂版 {chars} 字符，超过长提示入口约 20000 字符上限，先压缩。")
+        elif chars > 2000:
+            warnings.append(
+                f"可投喂版 {chars} 字符，超过部分接口约 2000 字符上限；"
+                "确认入口支持长提示，或压到 2000 字符档。官方建议中文约 500 字以内，太长会丢细节。"
+            )
+        elif chars > 600:
+            warnings.append(f"可投喂版 {chars} 字符，在约 2000 字符接口档内；即梦网页端官方建议约 500 字，可再压一档。")
+        if duration and duration >= 15 and chars < 800:
+            warnings.append(f"可投喂版只有 {chars} 字，{duration:g}s 剧情低于 800 字多半写漏了，回详案补机位、光线、声音卡点。")
+    return warnings
+
+
+def continuity_checks(text: str, mode: str | None) -> list[str]:
+    warnings: list[str] = []
+    # Whole-text presence: director breakdowns must carry all fields;
+    # feedable prompts at least start/end state hints when multi-segment.
+    stamps = TIMESTAMP.findall(text)
+    multi = len(stamps) >= 2
+    if mode == "director" or multi:
+        for name, kws in CONTINUITY_FIELDS.items():
+            if not any(kw in text for kw in kws):
+                warnings.append(f"连续性缺项：全文没写「{name}」。物品位置、人物左右、状态继承靠它防穿帮，补上再交付。")
+    # Per-segment: director segments should carry state + eyeline.
+    if mode == "director":
+        parts = SEGMENT.split(text)
+        for i in range(1, len(parts) - 2, 3):
+            label = f"{parts[i]}-{parts[i + 1]}s"
+            body = parts[i + 2]
+            missing = [n for n in ("起始状态", "结束状态", "视线方向", "情绪信号")
+                       if not any(kw in body for kw in CONTINUITY_FIELDS[n])]
+            if missing:
+                warnings.append(f"{label} 段连续性/表演缺项：{'、'.join(missing)}。")
+    for word in EMOTION_WORDS:
+        for m in re.finditer(re.escape(word), text):
+            window = text[max(0, m.start() - 60): m.end() + 60]
+            hits = sum(1 for h in SIGNAL_HINTS if h in window)
+            if hits < 2:
+                warnings.append(f"情绪词「{word}」附近具体信号不足（视线/嘴角/呼吸/手指等至少 3 个），落到可拍信号再交付。")
+                break
+    return warnings
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate a Seedance 2.5 prompt")
     parser.add_argument("path", nargs="?", help="Prompt text file, or stdin when omitted")
     parser.add_argument("--duration", type=float, help="Expected total duration in seconds")
+    parser.add_argument("--mode", choices=["director", "feedable"], help="Density check mode: director breakdown or paste-ready prompt")
     args = parser.parse_args()
 
     text = open(args.path, encoding="utf-8").read() if args.path else sys.stdin.read()
@@ -66,6 +189,10 @@ def main() -> int:
     for line in lines:
         if len(line) > 60:
             warnings.append(f"台词较长（{len(line)} 字），确认时长装得下：{line[:24]}…")
+
+    if args.mode:
+        warnings.extend(density_checks(text, args.duration, args.mode))
+    warnings.extend(continuity_checks(text, args.mode))
 
     for item in errors:
         print(f"ERROR: {item}")

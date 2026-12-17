@@ -1,6 +1,6 @@
 ---
 name: seedance-ai-film-yhy
-description: Write, optimize, and audit prompts specifically for Seedance 2.5 on Jimeng or Dreamina, including AI film scripts, 4-30s timeline prompts, 30-180s ultra-long prompts, multimodal reference binding, dialogue and native audio, video extension, smart editing, and reverse breakdown of a reference video into Seedance prompts. Use whenever the user mentions Seedance 2.5, Jimeng video prompts, AI film storyboards, or wants a prompt rewritten for Seedance.
+description: Write, optimize, and audit prompts specifically for Seedance 2.5 on Jimeng or Dreamina, including AI film scripts, high-density director's breakdowns (about 300 Chinese characters per second, 8000-12000 for 30s) compressed into paste-ready prompts, continuity control that prevents props, positions, costumes, and lighting from breaking across segments, performance direction with observable emotion signals instead of adjectives, 4-30s timeline prompts, 30-180s ultra-long prompts, multimodal reference binding, dialogue and native audio, video extension, smart editing, and high-density reverse breakdown of a reference video into director's-breakdown plus paste-ready Seedance prompts with continuity auditing. Use whenever the user mentions Seedance 2.5, Jimeng video prompts, AI film storyboards, or wants a prompt rewritten for Seedance.
 ---
 
 # Seedance 2.5 Prompt Director
@@ -15,7 +15,8 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 智能编辑：写清改什么、从 A 到 B、生效时间段、哪些必须保持不变。
 - 首尾帧：首帧定构图和身份，提示词只写中间运动、声音和到达尾帧的路径。
 - 纯音频驱动：音频定声线、节奏或台词，画面描述仍要完整，不要只写声音。
-- 参考视频反推：用户给参考视频想复刻或改编镜头语言时，先探针切镜、逐镜拆解，再映射成四段式提示词，见 references/reverse-breakdown.md。
+- 参考视频反推：用户给参考视频想复刻或改编镜头语言时，先探针切镜、逐镜精细拆解（16 项字段：焦段感、机位高度角度、构图位置、动作分解与情绪信号、物品位置与状态变化、光源方向色温明暗比等）、逐秒标动作起止点/表情变化点/台词卡点，同步建状态台账并做穿帮审计（原片穿帮标注、改编默认修正），输出双层：导演详案版反推提示词（约 300 字/秒，30 秒约 8000-12000 字）+ 可投喂版，两层都过 validate_prompt.py 校验。反推不降密度和防穿帮标准，细则见 references/reverse-breakdown.md。
+- 导演详案：用户要求精细、详细、逐秒拆解，或剧情类 15 秒以上生成，默认走双层输出，见下"精细度：双层输出"。
 
 模式、时长、画幅、分辨率在生成界面或 API 里设置。常规提示词不要重复堆参数；超长模式在开头重述时长和画幅。
 
@@ -27,6 +28,15 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 2. 一句话概述：主体 + 地点 + 事件 + 题材或风格 + 特殊运镜。一句话讲清整段在拍什么。
 3. 具体情节：按整秒时间戳分段。每段写画面、运镜、动作、台词、音效和该段禁止项。
 4. 全局补充：结尾重申贯穿全片的机位、环境、光影、声音氛围和全局禁止项，如不要字幕、不要 BGM。
+
+## 精细度：双层输出
+
+默认交付两层，不要只给一条短提示词：
+
+1. **导演详案**：约 300 字/秒，30 秒写 8000-12000 字。逐秒拆，每段写全景别、焦段感、机位高度角度、运镜轨迹与速度、构图位置、人物动作分解（肢体/表情/视线）、服装道具状态、场景环境、光源方向/色温/明暗比、色彩、声音分层（环境/音效/台词卡点/音乐进出）、转场、禁止项。字数目标表和必填项见 references/detail-density.md。
+2. **可投喂版**：从详案压缩的四段式提示词，直接粘进生成框。官方建议中文约 500 字以内、太长丢细节；部分接口上限约 2000 字符，另一些支持 20000 字符。默认给约 1500-2000 字符档，注明约 500 字档怎么再压。压缩删解释不删参数：机位、运镜轨迹、动作卡点、光线方向色温、台词、声音进出、禁止项全保留。
+
+虚词不许裸奔：电影感、氛围感、高级感、唯美、震撼、流畅的运镜，出现就必须紧跟焦段、色温、光比、构图位置、轨迹速度等可执行参数。30 秒投喂版低于 800 字、详案低于约 8000 字，都是写漏了，补完再交付。用户明确只要一层时才只给一层；用户要求一万字时详案按上限写，投喂版照样附，并说明详案不直接粘进生成框的原因。密度标准按强模型长输出设计，不因弱模型写不长就降低；弱模型或输出上限低时按每 10 秒一段分段输出详案再拼，每段复述资产锁和上一段结尾状态，拼完再压缩投喂版，细则见 references/detail-density.md。
 
 ## 时间轴规则
 
@@ -59,6 +69,27 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 眼神写情绪和目光方向，不只写好看。
 - 服装写版型、颜色、材质和新旧状态。服装是跨镜一致性的锚点。
 - 同一人物全片复用同一段人物描述，不要每段换一种说法。
+
+## 连续性与防穿帮
+
+模型没有记忆，连续性全部靠提示词写死。细则见 references/continuity-bible.md，核心规则：
+
+- 先建场景平面图：用门、窗、吧台等锚点定坐标，关键物品写清相对方位、距离感、朝向；机位写明在平面图哪个位置朝哪拍。同一场景跨段复用同一套措辞。
+- 关键道具建状态台账：位置、朝向、开合/满空/破损、在谁哪只手。物品只能通过可见动作改变位置和状态，禁止凭空出现、消失、瞬移、自己换朝向；液体食物只减不增，破损不可逆。
+- 每段开头复述起始状态，结尾写明结束状态；下一段起始状态逐字继承上一段结束状态。生成单元拼接、延长同样适用。
+- 人物站位锁定：180 度轴线、画面左右、身体朝向、视线方向、进出画方向、左右手，全片不许漂移；越轴先写机位移动或人物走动段落。多人戏先写站位图，没变化的人写明位置不变。
+- 服装发型伤痕污渍跨段继承，变化必须有动作或环境原因；光源位置定死，影子背离光源；天色、时钟、影子长度同步；地面干湿、天气、风向继承。
+- 复杂场景逐项防穿帮：背景群演人数区域行为边界、镜面玻璃反射、文字招牌不变、食物液体状态、烟雾火光与风向、车辆方向、门窗开合角度。高风险镜头（手部持续互动、镜面、多人交叉走位）拆镜、遮挡转场、过肩、特写插入替代。
+
+## 表演刻画
+
+情绪不写形容词，写可拍的信号。细则见 references/performance.md，核心规则：
+
+- 每段一个主情绪加一个潜台词；情绪落到至少 3 个具体信号（眼神、面部、呼吸、喉结、手指、肩颈、步态）。悲伤地、愤怒地、深情地不许裸奔。
+- 情绪弧线四步：起始情绪、触发点（第几秒什么事）、转变过程（信号逐个出现，不许瞬间变脸）、落点情绪（下一段继承）。强度分级，全片爆发只给一两次。
+- 微表情时序：先眼后嘴、视线先行于转头、呼吸先变表情后变；手比脸诚实，强忍情绪特写给手。
+- 动作拆起势、过程、收势：重心、速度曲线、与道具接触点写清；动作带情绪做法（轻放/重顿/手抖着放），不写中性动作；动作时长装得下。
+- 多人戏写听者状态和反应镜头，视线关系与轴线一致；台词卡点与表情动作同步，沉默段写清脸和手在做什么并禁止模型自加台词。
 
 ## 声音、台词和字幕
 
@@ -98,19 +129,23 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 不要字幕、不要 BGM 等禁止项在段内和结尾都出现。
 - 起始状态和结尾状态写清，延长或拼接有接点。
 - 高风险镜头已标记：手与物体持续互动、镜子、群戏、可读文字、复杂走位、口型同步。
+- 精细度达标：详案约 300 字/秒、每段 13 项必填齐全；投喂版在目标档位长度内、关键参数没被压掉；没有裸奔的虚词。
+- 穿帮审计过关：物品位置状态与台账一致、移动都有可见动作、人物左右与轴线没漂移、左右手一致、服装伤痕继承、影子背离光源、天色时钟同步、背景群演招牌车辆没变。逐项表见 references/continuity-bible.md 第 8 节。
+- 表演审计过关：每段主情绪加潜台词、情绪信号至少 3 个、转变有触发点和过程、动作有起势过程收势、听者状态和台词卡点写清。逐项表见 references/performance.md 第 7 节。
 
 可用 `scripts/validate_prompt.py` 对提示词文本做机械检查。
 
 ## 输出格式
 
-默认交付四部分：
+默认交付五部分：
 
 1. 生成设置建议：模式、时长、画幅、参考素材清单和上传顺序。
-2. 可直接粘贴的提示词：四段式正文，不夹解释。
-3. 资产锁：人物、场景、道具的固定措辞。
-4. 风险自检：最容易翻车的段落、原因、替代拍法、测试顺序。
+2. 导演详案：逐秒拆解，约 300 字/秒（30 秒 8000-12000 字），每段必填项写全。
+3. 可投喂版：四段式正文，不夹解释，注明属于哪一档长度（约 500 字 / 约 2000 字符 / 长提示）。
+4. 资产锁与状态台账：人物、场景平面图、道具台账（位置/朝向/状态/归属）的固定措辞，逐段起始与结束状态。
+5. 风险自检：最容易翻车的段落、穿帮点、表演演假点、替代拍法、测试顺序，附穿帮审计与表演审计结论。
 
-用户只要提示词时，只给提示词和一句设置建议，不堆解释。
+用户只要提示词时，只给可投喂版和一句设置建议，不堆解释。
 
 ## 参考文件
 
@@ -119,3 +154,6 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 故障排查：[references/troubleshooting.md](references/troubleshooting.md)
 - 输出模板：[references/output-template.md](references/output-template.md)
 - 参考视频反推拆解：[references/reverse-breakdown.md](references/reverse-breakdown.md)
+- 精细度标准与双层输出：[references/detail-density.md](references/detail-density.md)
+- 连续性圣经与防穿帮：[references/continuity-bible.md](references/continuity-bible.md)
+- 表演刻画与情绪信号：[references/performance.md](references/performance.md)
