@@ -4,18 +4,26 @@
 Usage:
     python3 validate_prompt.py prompt.txt [--duration 30]
     python3 validate_prompt.py detail.txt --duration 30 --mode director
-    python3 validate_prompt.py feed.txt --duration 30 --mode feedable
+    python3 validate_prompt.py prompt.txt --duration 30  # default: director (long-form)
     cat prompt.txt | python3 validate_prompt.py --duration 30
 
 Checks timestamps, reference binding, dialogue placement hints, and
 global prohibitions. --mode director adds density checks for the
 director's breakdown (about 300 Chinese characters per second, required
-fields per segment, no bare vague words). --mode feedable checks the
-paste-ready length tiers (about 500 / 2000 / 20000 characters).
+fields per segment, no bare vague words). --mode feedable is deprecated since v0.6.0 (only the long form is delivered);
+it remains only to check legacy short prompts.
 Density problems are warnings, not hard failures. Continuity checks
 warn when start/end state, axis, eyeline, left/right hand, prop state,
 or emotion signals are missing, and when bare emotion adjectives
 （悲伤地/愤怒地 etc.) appear without observable signals nearby.
+Asset binding uses numbered references (@图片1/@视频1/@音频1 style)
+matching the upload order in the asset list (A01=@图片1, A02=@图片2, ...).
+Defect-registry machine checks (v0.6.3, references/defect-registry.md)
+warn on: subtitle prohibition missing or single mention (D01), watermark
+prohibition missing (D02), aspect-ratio declaration missing (D25),
+left/right hand not both specified (D16), start/end state missing
+(D15), asset binding missing in director mode (D04/D09), readable-text
+prohibition missing when signs/vehicles/ packaging mentioned (D21).
 It cannot judge creative quality.
 """
 
@@ -24,7 +32,8 @@ import re
 import sys
 
 TIMESTAMP = re.compile(r"(\d+(?:\.\d+)?)\s*[-–—~]\s*(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
-REFERENCE = re.compile(r"@\s*(图片|图|视频|音频|Image|Video|Audio)\s*(\d+)", re.IGNORECASE)
+# Numbered reference binding: @图片N/@视频N/@音频N, matching upload order.
+REFERENCE = re.compile(r"@\s*((?:图片|图|视频|音频|Image|Video|Audio)\s*\d+)", re.IGNORECASE)
 SEGMENT = re.compile(r"(\d+(?:\.\d+)?)\s*[-–—~]\s*(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
 
 # Director-mode required fields: label -> keywords, any one hit counts.
@@ -112,6 +121,8 @@ def density_checks(text: str, duration: float | None, mode: str) -> list[str]:
 def continuity_checks(text: str, mode: str | None) -> list[str]:
     warnings: list[str] = []
     # Whole-text presence: director breakdowns must carry all fields;
+    if mode == "director" and not REFERENCE.search(text):
+        warnings.append("长版提示词没有 @图片N 绑定：必须先出资产包并逐段 @图片N 绑定（如 @图片1 锁人物、@图片2 锁场景）。")
     # feedable prompts at least start/end state hints when multi-segment.
     stamps = TIMESTAMP.findall(text)
     multi = len(stamps) >= 2
@@ -139,11 +150,48 @@ def continuity_checks(text: str, mode: str | None) -> list[str]:
     return warnings
 
 
+def defect_registry_checks(text: str, mode: str | None) -> list[str]:
+    """Machine-checkable subset of references/defect-registry.md."""
+    warnings: list[str] = []
+    # D01 subtitle/title text generated into frame
+    sub_mentions = text.count("字幕")
+    if sub_mentions == 0:
+        warnings.append("D01 缺陷风险：全文没提字幕禁止。段内+全局各写一次不要字幕，标题字后期加。")
+    elif sub_mentions == 1:
+        warnings.append("D01 缺陷风险：字幕禁止只出现一次。台词段与全局结尾各强调一次。")
+    if ("{" in text or "台词" in text) and "无文字" not in text and "不要字幕" not in text:
+        warnings.append("D01 缺陷风险：有台词但没写画面无文字/不要字幕，台词段是字幕高发区。")
+    # D02 watermark / corner logo
+    if "水印" not in text:
+        warnings.append("D02 缺陷风险：没写不要水印/角标，资产图与主提示词双重禁止。")
+    # D25 aspect ratio declaration
+    if not re.search(r"(16\s*[:：]\s*9|9\s*[:：]\s*16|2\.39\s*[:：]\s*1|4\s*[:：]\s*3|1\s*[:：]\s*1|画幅)", text):
+        warnings.append("D25 缺陷风险：没声明画幅（如16:9/9:16/2.39:1），资产图画幅须与成片一致。")
+    # D16 left/right hand
+    if "左手" not in text or "右手" not in text:
+        warnings.append("D16 缺陷风险：左右手未双写，持物手分工写死防交换。")
+    # D15 start/end state inheritance
+    if "起始状态" not in text and "段首状态" not in text:
+        warnings.append("D15 缺陷风险：没写起始状态，道具消失/瞬移靠状态继承防。")
+    if "结束状态" not in text and "段末状态" not in text and "结尾状态" not in text:
+        warnings.append("D15 缺陷风险：没写结束状态，下一段无从继承。")
+    # D04/D09 asset binding in director mode
+    if mode == "director" and not REFERENCE.search(text):
+        warnings.append("D04/D09 缺陷风险：长版无 @图片N 绑定，脸与建筑结构必漂，先出资产包。")
+    # D21 readable text on signs/vehicles/packaging
+    if any(k in text for k in ("招牌", "车身", "车牌", "包装")) and "模糊不可读" not in text and "无可读" not in text:
+        warnings.append("D21 缺陷风险：提到招牌/车身/包装但没写文字模糊不可读，资产图先预模糊。")
+    # D03 currency
+    if any(k in text for k in ("纸币", "硬币", "钞票")) and "人民币" not in text and "模糊" not in text:
+        warnings.append("D03 缺陷风险：货币出镜但没锁本地样式/模糊文字，配道具特写资产。")
+    return warnings
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate a Seedance 2.5 prompt")
     parser.add_argument("path", nargs="?", help="Prompt text file, or stdin when omitted")
     parser.add_argument("--duration", type=float, help="Expected total duration in seconds")
-    parser.add_argument("--mode", choices=["director", "feedable"], help="Density check mode: director breakdown or paste-ready prompt")
+    parser.add_argument("--mode", choices=["director", "feedable"], default="director", help="Density check mode (default director = long-form; feedable deprecated, legacy only)")
     args = parser.parse_args()
 
     text = open(args.path, encoding="utf-8").read() if args.path else sys.stdin.read()
@@ -171,13 +219,11 @@ def main() -> int:
         if total > 30 and "超长" not in text and not args.duration:
             warnings.append("总时长超过 30 秒。确认使用超长视频模式，并在开头重述时长和画幅。")
 
-    refs = REFERENCE.findall(text)
+    refs = [r.rstrip(".-") for r in REFERENCE.findall(text)]
     if refs:
-        seen = {(kind.lower(), num) for kind, num in refs}
-        for kind, num in sorted(seen):
-            mentions = [m for m in refs if m[0].lower() == kind and m[1] == num]
-            if len(mentions) == 1:
-                warnings.append(f"@{kind}{num} 只出现一次。确认已写清它的用途，人物再入画时可重复绑定。")
+        for name in sorted(set(refs)):
+            if refs.count(name) == 1:
+                warnings.append(f"@{name} 只出现一次。确认已写清它的用途，人物再入画时可重复绑定。")
 
     if "字幕" not in text:
         warnings.append("没有提到字幕。不要字幕时，在段内和全局结尾各写一次。")
@@ -193,6 +239,7 @@ def main() -> int:
     if args.mode:
         warnings.extend(density_checks(text, args.duration, args.mode))
     warnings.extend(continuity_checks(text, args.mode))
+    warnings.extend(defect_registry_checks(text, args.mode))
 
     for item in errors:
         print(f"ERROR: {item}")

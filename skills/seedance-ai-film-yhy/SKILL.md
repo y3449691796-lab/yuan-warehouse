@@ -1,6 +1,6 @@
 ---
 name: seedance-ai-film-yhy
-description: Write, optimize, and audit prompts specifically for Seedance 2.5 on Jimeng or Dreamina, including AI film scripts, high-density director's breakdowns (about 300 Chinese characters per second, 8000-12000 for 30s) compressed into paste-ready prompts, continuity control that prevents props, positions, costumes, and lighting from breaking across segments, performance direction with observable emotion signals instead of adjectives, 4-30s timeline prompts, 30-180s ultra-long prompts, multimodal reference binding, dialogue and native audio, video extension, smart editing, and high-density reverse breakdown of a reference video into director's-breakdown plus paste-ready Seedance prompts with continuity auditing. Use whenever the user mentions Seedance 2.5, Jimeng video prompts, AI film storyboards, or wants a prompt rewritten for Seedance.
+description: Write, optimize, and audit prompts specifically for Seedance 2.5 on Jimeng or Dreamina, including AI film scripts, a complete asset package (character/scene/prop/storyboard-frame image list with a generation prompt for every asset) plus one single long-form prompt (about 300 Chinese characters per second, 8000-12000 for 30s), continuity control that prevents props, positions, costumes, and lighting from breaking across segments, performance direction with observable emotion signals instead of adjectives, 4-30s timeline prompts, 30-180s ultra-long prompts, multimodal reference binding, dialogue and native audio, video extension, smart editing, and high-density reverse breakdown of a reference video into an asset package plus one long-form Seedance prompt with continuity auditing. Use whenever the user mentions Seedance 2.5, Jimeng video prompts, AI film storyboards, or wants a prompt rewritten for Seedance.
 ---
 
 # Seedance 2.5 Prompt Director
@@ -15,10 +15,52 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 智能编辑：写清改什么、从 A 到 B、生效时间段、哪些必须保持不变。
 - 首尾帧：首帧定构图和身份，提示词只写中间运动、声音和到达尾帧的路径。
 - 纯音频驱动：音频定声线、节奏或台词，画面描述仍要完整，不要只写声音。
-- 参考视频反推：用户给参考视频想复刻或改编镜头语言时，先探针切镜、逐镜精细拆解（16 项字段：焦段感、机位高度角度、构图位置、动作分解与情绪信号、物品位置与状态变化、光源方向色温明暗比等）、逐秒标动作起止点/表情变化点/台词卡点，同步建状态台账并做穿帮审计（原片穿帮标注、改编默认修正），输出双层：导演详案版反推提示词（约 300 字/秒，30 秒约 8000-12000 字）+ 可投喂版，两层都过 validate_prompt.py 校验。反推不降密度和防穿帮标准，细则见 references/reverse-breakdown.md。
-- 导演详案：用户要求精细、详细、逐秒拆解，或剧情类 15 秒以上生成，默认走双层输出，见下"精细度：双层输出"。
+- 参考视频反推：用户给参考视频想复刻或改编镜头语言时，先探针切镜、逐镜精细拆解（16 项字段：焦段感、机位高度角度、构图位置、动作分解与情绪信号、物品位置与状态变化、光源方向色温明暗比等）、逐秒标动作起止点/表情变化点/台词卡点，同步建状态台账并做穿帮审计（原片穿帮标注、改编默认修正），输出资产包（逐镜首尾帧与各机位方向场景资产清单+每张生图提示词）+ 单一长版反推提示词（约 300 字/秒，30 秒约 8000-12000 字），过 validate_prompt.py 校验。反推不降密度和防穿帮标准，细则见 references/reverse-breakdown.md。
+- 资产包+长版：所有生成任务默认先出资产包再出单一长版提示词，见下"资产包先行"与"精细度：只保留长版"。
 
 模式、时长、画幅、分辨率在生成界面或 API 里设置。常规提示词不要重复堆参数；超长模式在开头重述时长和画幅。
+
+
+## 题材与剧情先行（v0.6.4）
+
+提示词再细救不了平庸故事。原创任务先过题材关，细则见 references/story-craft.md：
+
+- 用户没给题材：先避开最近用过的类型，用生成法（日常+异常变量、类型混搭、关系张力、视觉奇观、职业行规，至少混两种）出 3 个不同类型候选（logline+第一镜画面+转折+结尾画面）；用户要求直接开写时选非套路的那个。禁止连续同类型、同基调，温情治愈不是默认选项。
+- 题材过 logline 测试：一句话带冲突/异常，听完想问"然后呢"，过不了淘汰。
+- 人物四件套：欲望/需求/缺陷/秘密至少三件；对手要强或是主角缺陷的镜像；外部任务、内在转变、关系三股线至少两条在动。
+- 结构按时长：15-30 秒钩子（前 3 秒异常入画）—转折（埋过公平线索）—余韵（不解释完）；1-3 分钟用节拍骨架，触发/升级/最低点/高潮选择四柱不缺，场景价值必须翻转。
+- 可生成性先行：同框 ≤3 人、主场景 1 个、奇观给静态强画面+简单运动、剧情不靠可读文字、信息用行动给不用台词讲。
+- 用户给了题材/剧本：不改核心，用 story-craft 自检表诊断补强，改动先说明。
+- 交付前过题材自检表 8 条，任一不过改题材，不许靠提示词密度掩盖故事平庸。
+
+## 按需求调配模块（v0.6.5 调度表）
+
+不要每次全量堆砌所有模块，也不要漏关键模块。先判需求类型，按表调配；顺序即执行顺序。●必调 ○按需 —不调。
+
+| 需求类型 | story-craft 题材 | cinematic-narrative 电影感 | asset-package 资产包 | continuity 防穿帮 | performance 表演 | low-end 低端防御 | defect-registry 缺陷检查 | reverse-breakdown 反推 |
+|---|---|---|---|---|---|---|---|---|
+| 只要题材/梗概 | ● | ○（给第一镜+结尾画面） | — | — | — | — | — | — |
+| 只要剧本/分镜脚本 | ● | ● | ○（资产清单草案） | ○（站位台账草案） | ● | — | — | — |
+| 原创生成提示词（给题材） | ○（自检诊断） | ● | ● | ● | ● | ○（弱模型时●） | ● | — |
+| 原创生成提示词（没给题材） | ●先出候选 | ● | ● | ● | ● | ○ | ● | — |
+| 参考视频反推 | —（不改原剧情时）/○（改编时） | ○（拆原片叙事手法） | ● | ● | ● | ○ | ● | ● |
+| 剧本转提示词 | ○（诊断补强不改核心） | ● | ● | ● | ● | ○ | ● | — |
+| 现有提示词优化审计 | — | ○（查叙事平庸） | ●（补资产） | ● | ● | ○ | ● | — |
+| 完整短片（1-3分钟多单元） | ● | ● | ● | ● | ● | ○ | ● | — |
+| 只要资产图提示词 | — | ○（母题物件/光影基准） | ● | ○（台账对齐） | — | ○ | ○（文字/货币类） | — |
+| 生成翻车诊断 | — | — | ○ | ● | ○ | ● | ●（对登记表） | — |
+
+调配规则：
+- 顺序固定：题材（story-craft）→ 电影叙事设计（cinematic-narrative：五锚点/场景公式/分镜职责）→ 资产包 → 长版提示词（continuity+performance+detail-density 写进正文）→ 缺陷登记表强制检查。跳步要在交付里说明为什么。
+- defect-registry 只在交付提示词/资产时必调；只要题材时不调，免得拿防穿帮标准压创意。
+- low-end 只在用户用弱模型、或实测翻车时升为必调；强模型默认按需，但标题字后期、关键资产给图两条永远生效。
+- cinematic-narrative 在一切「出画面」的任务必调；纯反推复刻时降为按需（原片叙事已定，只拆不改），改编时升必调。
+- 用户只要一部分（如只要题材）就只交付那部分，不顺手堆全套；但只要提示词时资产清单仍必须附（铁律不变）。
+
+## 电影感剧情（v0.6.5）
+
+story-craft 管讲什么，cinematic-narrative 管怎么用电影方式讲，细则见 references/cinematic-narrative.md：画面承担信息（静音看分镜剧情成立）、场景公式（欲望+障碍+几何+视线+节奏）、五锚点（情绪/母题/关键物件/破局/结尾画面，结尾先定）、每镜三件实物（环境压力/身体微动作/声音或母题）、镜头三职责（变情绪/推进动作/加压力，无职责删）、运镜必须答得出「什么变了」、站位即权力、光影色温弧线与明暗比、蒙太奇阶梯与裂缝停顿、切点先为情绪、留白不解释完。交付前过电影感自检表 10 条。
+
 
 ## 四段式公式
 
@@ -29,14 +71,24 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 3. 具体情节：按整秒时间戳分段。每段写画面、运镜、动作、台词、音效和该段禁止项。
 4. 全局补充：结尾重申贯穿全片的机位、环境、光影、声音氛围和全局禁止项，如不要字幕、不要 BGM。
 
-## 精细度：双层输出
+## 资产包先行（v0.6.0 铁律，v0.6.1 按镜头分配）
 
-默认交付两层，不要只给一条短提示词：
+没有资产包，不许交付主提示词。只给人物图+提示词，场景全靠模型现编，道路、护栏、车辆、灯光逐镜漂移——这是实测穿帮的头号来源。细则见 references/asset-package.md，核心规则：
 
-1. **导演详案**：约 300 字/秒，30 秒写 8000-12000 字。逐秒拆，每段写全景别、焦段感、机位高度角度、运镜轨迹与速度、构图位置、人物动作分解（肢体/表情/视线）、服装道具状态、场景环境、光源方向/色温/明暗比、色彩、声音分层（环境/音效/台词卡点/音乐进出）、转场、禁止项。字数目标表和必填项见 references/detail-density.md。
-2. **可投喂版**：从详案压缩的四段式提示词，直接粘进生成框。官方建议中文约 500 字以内、太长丢细节；部分接口上限约 2000 字符，另一些支持 20000 字符。默认给约 1500-2000 字符档，注明约 500 字档怎么再压。压缩删解释不删参数：机位、运镜轨迹、动作卡点、光线方向色温、台词、声音进出、禁止项全保留。
+- 每场景/单元先出资产清单表：编号、类型、内容、用途绑定（@图片N 只参考什么不参考什么）、每张资产图的完整生图提示词、与主提示词的绑定关系、生成顺序与复用。
+- 编号绑定：资产按清单编号顺序上传，@图片N 与清单一一对应（A01=@图片1、A02=@图片2……），主提示词逐段 @图片N 绑定；上传后逐个核对编号，错位会绑错资产。
+- 类型全覆盖：人物定妆、三视图/表情、场景全景（每个机位方向一张：正打/反打/过肩/车内/车外）、场景细节、道具特写、车辆、服装、光影基准、分镜首帧/尾帧、关键帧。缺项要说明为什么不需要。
+- 场景资产必须覆盖每个镜头方向，不能只给人物图；反推复原逐镜列首尾帧资产。
+- 资产图光色同源、画幅与成片一致、无字幕水印可读文字；生成顺序：人物→场景→道具车辆服装→分镜帧→绑定生成。
+- v0.6.1：资产必须按镜头分配，附每镜头资产子集表（哪镜用哪几张、只参考什么）；没有资产的方向不许用该机位（过肩/反打无图就改机位）；道具特写必备（钱、糖等文字锁不住样式）；换人物时提示词不写原长相、服装跟随资产或单独锁定、场景图不参考人物。
 
-虚词不许裸奔：电影感、氛围感、高级感、唯美、震撼、流畅的运镜，出现就必须紧跟焦段、色温、光比、构图位置、轨迹速度等可执行参数。30 秒投喂版低于 800 字、详案低于约 8000 字，都是写漏了，补完再交付。用户明确只要一层时才只给一层；用户要求一万字时详案按上限写，投喂版照样附，并说明详案不直接粘进生成框的原因。密度标准按强模型长输出设计，不因弱模型写不长就降低；弱模型或输出上限低时按每 10 秒一段分段输出详案再拼，每段复述资产锁和上一段结尾状态，拼完再压缩投喂版，细则见 references/detail-density.md。
+## 精细度：只保留长版
+
+v0.6.0 起只交付一版：导演详案级长提示词（约 300 字/秒，30 秒 8000-12000 字），整段投喂生成，不再另出压缩短版。用户入口支持长提示词，短版压缩丢参数、丢连续性，实测不用。入口上限不足时按生成单元拆段，每单元一条长版，不许压短。
+
+长版逐秒拆，每段写全景别、焦段感、机位高度角度、运镜轨迹与速度、构图位置、人物动作分解（肢体/表情/视线）、服装道具状态、场景环境、光源方向/色温/明暗比、色彩、声音分层（环境/音效/台词卡点/音乐进出）、转场、禁止项，并逐段 @图片N 绑定资产。字数目标表和必填项见 references/detail-density.md。
+
+每段带相机参数：机型感、焦段+光圈+景深、胶片颗粒、动态模糊、白平衡色温、肤色材质，细则见 detail-density.md。虚词不许裸奔：电影感、氛围感、高级感、唯美、震撼、流畅的运镜，出现就必须紧跟焦段、色温、光比、构图位置、轨迹速度等可执行参数。长版低于约 270 字/秒就是写漏了，补完再交付。密度标准按强模型长输出设计；弱模型按每 10 秒一段分段输出再拼，每段复述资产锁和上一段结尾状态。
 
 ## 时间轴规则
 
@@ -56,8 +108,10 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - `@图片2 锁定咖啡馆的空间布局和暖黄光线`
 - `@视频1 只参考运镜轨迹和动作节奏，不参考人物长相`
 - `@音频1 锁定女主声线和说话节奏`
+- 绑定一律用编号 @图片N/@视频N/@音频N，与上传顺序和资产清单一一对应，上传后逐个核对，编号错位会绑错资产。
 - 多人物逐个映射人物、图片和音频，防止双胞胎脸和换脸错位。人物越多，文字描述越要拉开差异。
 - 多视角参考拆成多张图分别上传和绑定，不要把多视图拼在一张图里指望模型自己拆。
+- **严格绑定与换人（硬规则，细则见 asset-package.md）**：反推换人物资产图时，正文禁止写原片人物年龄/脸型/发型/体型，身份只写"以 @图片N 为准"；服装先定死"随资产图换"还是"只锁脸发型、服装另锁"，不许混写；场景与分镜首尾帧资产注明"不参考图中人物长相"；动作表情口型写正文、与身份分离，换人整套换定妆+三视图/表情；人物每次入画/切镜后逐段复绑 @图片N，清单与正文引用逐一对账。
 - 全文可多次 @ 同一素材强化绑定，尤其在人物再次入画或转场之后。
 
 ## 真人人物公式
@@ -79,6 +133,7 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 每段开头复述起始状态，结尾写明结束状态；下一段起始状态逐字继承上一段结束状态。生成单元拼接、延长同样适用。
 - 人物站位锁定：180 度轴线、画面左右、身体朝向、视线方向、进出画方向、左右手，全片不许漂移；越轴先写机位移动或人物走动段落。多人戏先写站位图，没变化的人写明位置不变。
 - 服装发型伤痕污渍跨段继承，变化必须有动作或环境原因；光源位置定死，影子背离光源；天色、时钟、影子长度同步；地面干湿、天气、风向继承。
+- 文字强禁止：字幕、水印、角标、车身文字数字、招牌文字一律禁止生成可读内容，资产图里先做成模糊色块，台词字幕后期加。背景车辆数量位置、护栏与标线结构、服装花纹、光色天空色逐项锁定，见 asset-package.md 实测对策。
 - 复杂场景逐项防穿帮：背景群演人数区域行为边界、镜面玻璃反射、文字招牌不变、食物液体状态、烟雾火光与风向、车辆方向、门窗开合角度。高风险镜头（手部持续互动、镜面、多人交叉走位）拆镜、遮挡转场、过肩、特写插入替代。
 
 ## 表演刻画
@@ -124,28 +179,29 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 时间戳整秒、连续、无重叠，总时长对得上。
 - 每段只有一个主要动作，台词时长装得下。
 - 每个参考素材都绑定了用途，编号和上传顺序一致。
-- 人物描述全片一致，多人物差异足够大。
+- 人物描述全片一致，多人物差异足够大；反推换人模式正文无原片长相描述、服装模式唯一、场景图不绑人物（见 asset-package.md 严格绑定与换人规则）。
 - 台词在对应时间段内，声音顺序和画面空间一致。
 - 不要字幕、不要 BGM 等禁止项在段内和结尾都出现。
 - 起始状态和结尾状态写清，延长或拼接有接点。
 - 高风险镜头已标记：手与物体持续互动、镜子、群戏、可读文字、复杂走位、口型同步。
-- 精细度达标：详案约 300 字/秒、每段 13 项必填齐全；投喂版在目标档位长度内、关键参数没被压掉；没有裸奔的虚词。
+- 资产包齐全：清单覆盖全部机位方向与人物角度表情，每张有生图提示词和用途绑定，主提示词逐段 @ 引用对得上。
+- 精细度达标：长版约 300 字/秒、每段 13 项必填齐全；没有裸奔的虚词。
 - 穿帮审计过关：物品位置状态与台账一致、移动都有可见动作、人物左右与轴线没漂移、左右手一致、服装伤痕继承、影子背离光源、天色时钟同步、背景群演招牌车辆没变。逐项表见 references/continuity-bible.md 第 8 节。
 - 表演审计过关：每段主情绪加潜台词、情绪信号至少 3 个、转变有触发点和过程、动作有起势过程收势、听者状态和台词卡点写清。逐项表见 references/performance.md 第 7 节。
 
 可用 `scripts/validate_prompt.py` 对提示词文本做机械检查。
 
+**缺陷登记表强制检查（v0.6.3）**：交付前必须逐条过 references/defect-registry.md 全部条目。每个镜头命中哪条缺陷风险，审计里逐镜写明防御措施（资产编号、绑定写法或拍法降级）；未命中也要能说明为什么不命中。任一命中项无防御措施，未过的不得交付。实测片段只作数据来源：新缺陷抽象成通用条目登记（缺陷/成因/修复规则落点/检查方法），不把具体剧情、人物、台词、片名写进 skill。已登记缺陷不得在新交付里复发。
+
 ## 输出格式
 
-默认交付五部分：
+三种模式（原创、反推、剧本转提示词）统一交付三部分：
 
-1. 生成设置建议：模式、时长、画幅、参考素材清单和上传顺序。
-2. 导演详案：逐秒拆解，约 300 字/秒（30 秒 8000-12000 字），每段必填项写全。
-3. 可投喂版：四段式正文，不夹解释，注明属于哪一档长度（约 500 字 / 约 2000 字符 / 长提示）。
-4. 资产锁与状态台账：人物、场景平面图、道具台账（位置/朝向/状态/归属）的固定措辞，逐段起始与结束状态。
-5. 风险自检：最容易翻车的段落、穿帮点、表演演假点、替代拍法、测试顺序，附穿帮审计与表演审计结论。
+1. **资产包**：资产清单表（编号/类型/内容/用途绑定/绑定关系/生成顺序）+ 每张资产图的完整生图提示词。含生成设置建议（模式、时长、画幅、上传顺序）。
+2. **长版主提示词**：唯一提示词，逐秒拆解约 300 字/秒（30 秒 8000-12000 字），每段必填项写全、逐段 @ 绑定资产、起始/结束状态逐段继承。整段投喂，不压缩。
+3. **穿帮/表演审计**：资产覆盖检查、状态台账核对、穿帮审计与表演审计结论、最容易翻车的段落与替代拍法、测试顺序。
 
-用户只要提示词时，只给可投喂版和一句设置建议，不堆解释。
+用户只要提示词时，也要附资产清单（可以只给清单表+生图提示词要点），不许只给提示词不给资产——那正是实测穿帮的来源。
 
 ## 参考文件
 
@@ -154,6 +210,24 @@ description: Write, optimize, and audit prompts specifically for Seedance 2.5 on
 - 故障排查：[references/troubleshooting.md](references/troubleshooting.md)
 - 输出模板：[references/output-template.md](references/output-template.md)
 - 参考视频反推拆解：[references/reverse-breakdown.md](references/reverse-breakdown.md)
-- 精细度标准与双层输出：[references/detail-density.md](references/detail-density.md)
+- 精细度标准（只保留长版）：[references/detail-density.md](references/detail-density.md)
+- 资产包规范：[references/asset-package.md](references/asset-package.md)
 - 连续性圣经与防穿帮：[references/continuity-bible.md](references/continuity-bible.md)
 - 表演刻画与情绪信号：[references/performance.md](references/performance.md)
+- 低端模型防御：[references/low-end-model.md](references/low-end-model.md)
+- 缺陷登记表（交付前强制逐条检查）：[references/defect-registry.md](references/defect-registry.md)
+- 题材与剧情生成：[references/story-craft.md](references/story-craft.md)
+- 电影感剧情与视觉叙事：[references/cinematic-narrative.md](references/cinematic-narrative.md)
+
+
+## 低端模型防御（v0.6.2）
+
+弱模型实测结论：弱模型的问题不是提示词不够细，而是文字锁不住的东西太多。防御顺序：资产给图 > 拍法降级 > 文字强调。细则见 references/low-end-model.md，要点：
+
+- 弱模型五大先验压不住：现代物件混入、破损自动修复、对称构图+舞台光、雾气掩盖背景、破损形态随机化。靠定妆图/场景图/首帧图/光影基准图绕，不靠加字。
+- 单镜减负：一个主动作、同框可辨识元素 ≤5、同框 ≤2 人、台词优先后期配音。
+- 关键资产必须给图：脸与年龄性别感、发型、服装配饰位置、建筑破损、道具形制、前景物、光色雾气、构图，文字写了也漂。
+- 标题字/竖排字/招牌字一律后期加，生成提示词写死无文字；反推原片后期字不进生成提示词。
+- 负面词前置+段内重复+结尾重复，只写具体物件。
+- 运镜降级：固定机位动主体优先；动相机单方向匀速减幅并给首尾帧图；环绕/拉焦/一镜到底多空间改切镜。
+- 模型上限判定：修不了的缺陷给替代拍法（侧脸背影、破损特写、顺势改天气），不硬写提示词。判定表见 low-end-model.md 第六节。
