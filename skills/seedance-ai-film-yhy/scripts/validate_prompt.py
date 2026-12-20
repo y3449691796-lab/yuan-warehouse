@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
-"""Mechanical checks for a Seedance 2.5 prompt.
+"""Mechanical checks for a Seedance prompt (v0.7.3).
 
 Usage:
-    python3 validate_prompt.py prompt.txt [--duration 30]
-    python3 validate_prompt.py detail.txt --duration 30 --mode director
-    python3 validate_prompt.py prompt.txt --duration 30  # default: director (long-form)
+    python3 validate_prompt.py prompt.txt --duration 15 --assets 4  # duration=单元秒数
     cat prompt.txt | python3 validate_prompt.py --duration 30
 
-Checks timestamps, reference binding, dialogue placement hints, and
-global prohibitions. --mode director adds density checks for the
-director's breakdown (about 300 Chinese characters per second, required
-fields per segment, no bare vague words). --mode feedable is deprecated since v0.6.0 (only the long form is delivered);
-it remains only to check legacy short prompts.
+--mode feedable (default, the deliverable): single-unit character range
+(<=10s: 700-2600, 11-15s: 1000-3800, >15s warn split), asset count cap, dialogue share.
+--mode director: optional master breakdown density/field checks.
 Density problems are warnings, not hard failures. Continuity checks
 warn when start/end state, axis, eyeline, left/right hand, prop state,
 or emotion signals are missing, and when bare emotion adjectives
@@ -104,25 +100,24 @@ def density_checks(text: str, duration: float | None, mode: str) -> list[str]:
                     warnings.append(f"虚词「{word}」附近没有可执行参数（焦段/色温/光比/构图），落到数值再交付。")
                     break
     elif mode == "feedable":
-        if chars > 20000:
-            warnings.append(f"可投喂版 {chars} 字符，超过长提示入口约 20000 字符上限，先压缩。")
-        elif chars > 2000:
-            warnings.append(
-                f"可投喂版 {chars} 字符，超过部分接口约 2000 字符上限；"
-                "确认入口支持长提示，或压到 2000 字符档。官方建议中文约 500 字以内，太长会丢细节。"
-            )
-        elif chars > 600:
-            warnings.append(f"可投喂版 {chars} 字符，在约 2000 字符接口档内；即梦网页端官方建议约 500 字，可再压一档。")
-        if duration and duration >= 15 and chars < 800:
-            warnings.append(f"可投喂版只有 {chars} 字，{duration:g}s 剧情低于 800 字多半写漏了，回详案补机位、光线、声音卡点。")
+        dur = duration or 15
+        if dur > 15:
+            warnings.append(f"单元 {dur:g}s 超过15秒：30秒拆两个15秒单元，单单元投喂有截断和叙事赶风险。")
+        lo, hi = (700, 2600) if dur <= 10 else (1000, 3800)
+        if chars > hi:
+            warnings.append(f"投喂版 {chars} 字符，超过单单元上限 {hi}，有静默截断风险。拆单元或删复述不删锁。")
+        elif chars < lo:
+            warnings.append(f"投喂版 {chars} 字符，低于 {dur:g}s 单元下限 {lo}，锁多半没写全。补机位、光线进程、声音方向、起始/结束状态。")
+        else:
+            warnings.append(f"投喂版 {chars} 字符，在 {lo}-{hi} 区间内。")
     return warnings
 
 
 def continuity_checks(text: str, mode: str | None) -> list[str]:
     warnings: list[str] = []
     # Whole-text presence: director breakdowns must carry all fields;
-    if mode == "director" and not REFERENCE.search(text):
-        warnings.append("长版提示词没有 @图片N 绑定：必须先出资产包并逐段 @图片N 绑定（如 @图片1 锁人物、@图片2 锁场景）。")
+    if not REFERENCE.search(text):
+        warnings.append("提示词没有 @图片N 绑定：资产没被点名等于没上传。")
     # feedable prompts at least start/end state hints when multi-segment.
     stamps = TIMESTAMP.findall(text)
     multi = len(stamps) >= 2
@@ -176,10 +171,10 @@ def defect_registry_checks(text: str, mode: str | None) -> list[str]:
     if "结束状态" not in text and "段末状态" not in text and "结尾状态" not in text:
         warnings.append("D15 缺陷风险：没写结束状态，下一段无从继承。")
     # D04/D09 asset binding in director mode
-    if mode == "director" and not REFERENCE.search(text):
-        warnings.append("D04/D09 缺陷风险：长版无 @图片N 绑定，脸与建筑结构必漂，先出资产包。")
+    if not REFERENCE.search(text):
+        warnings.append("D04/D09 缺陷风险：无 @图片N 绑定，脸与空间必漂。")
     # D21 readable text on signs/vehicles/packaging
-    if any(k in text for k in ("招牌", "车身", "车牌", "包装")) and "模糊不可读" not in text and "无可读" not in text:
+    if any(k in text for k in ("招牌", "车身", "车牌", "包装", "柜号", "屏幕", "标识", "号码", "票面")) and "模糊不可读" not in text and "无可读" not in text:
         warnings.append("D21 缺陷风险：提到招牌/车身/包装但没写文字模糊不可读，资产图先预模糊。")
     # D03 currency
     if any(k in text for k in ("纸币", "硬币", "钞票")) and "人民币" not in text and "模糊" not in text:
@@ -188,10 +183,12 @@ def defect_registry_checks(text: str, mode: str | None) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a Seedance 2.5 prompt")
+    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.7.3")
     parser.add_argument("path", nargs="?", help="Prompt text file, or stdin when omitted")
     parser.add_argument("--duration", type=float, help="Expected total duration in seconds")
-    parser.add_argument("--mode", choices=["director", "feedable"], default="director", help="Density check mode (default director = long-form; feedable deprecated, legacy only)")
+    parser.add_argument("--mode", choices=["director", "feedable"], default="feedable", help="feedable = deliverable unit (default); director = optional master")
+    parser.add_argument("--assets", type=int, help="Asset image count for cap check")
+    parser.add_argument("--total-duration", type=float, help="Full film duration for asset cap (unit split)")
     args = parser.parse_args()
 
     text = open(args.path, encoding="utf-8").read() if args.path else sys.stdin.read()
@@ -204,7 +201,7 @@ def main() -> int:
     else:
         for start, end in stamps:
             if start != int(start) or end != int(end):
-                errors.append(f"时间戳 {start}-{end}s 不是整秒，2.5 建议用整秒。")
+                warnings.append(f"时间戳 {start}-{end}s 非整秒：只许声音先行类0.5秒切点，其余用整秒。")
             if end <= start:
                 errors.append(f"时间戳 {start}-{end}s 结束不晚于开始。")
         ordered = sorted(stamps)
@@ -220,26 +217,38 @@ def main() -> int:
             warnings.append("总时长超过 30 秒。确认使用超长视频模式，并在开头重述时长和画幅。")
 
     refs = [r.rstrip(".-") for r in REFERENCE.findall(text)]
-    if refs:
-        for name in sorted(set(refs)):
-            if refs.count(name) == 1:
-                warnings.append(f"@{name} 只出现一次。确认已写清它的用途，人物再入画时可重复绑定。")
 
     if "字幕" not in text:
         warnings.append("没有提到字幕。不要字幕时，在段内和全局结尾各写一次。")
     if "bgm" not in text.lower() and "音乐" not in text and "配乐" not in text:
         warnings.append("没有提到音乐或 BGM。写清要什么音乐，或明确不要 BGM。")
 
-    dialogue = re.findall(r"\{([^}]+)\}|“([^”]+)”", text)
-    lines = [a or b for a, b in dialogue]
+    dialogue = re.findall(r"\{([^}]+)\}", text)
+    lines = dialogue
     for line in lines:
         if len(line) > 60:
             warnings.append(f"台词较长（{len(line)} 字），确认时长装得下：{line[:24]}…")
 
+    if args.assets is not None and args.duration:
+        cap = 4 if (args.total_duration or args.duration) <= 15 else 6
+        if args.assets > cap:
+            warnings.append(f"资产 {args.assets} 张，超过 {args.duration:g}s 上限 {cap} 张。按主体计数砍，角度表情光影交给提示词。")
+        else:
+            warnings.append(f"资产 {args.assets} 张，在上限 {cap} 张内。")
+    if lines and args.duration:
+        speak = sum(len(l) for l in lines) / 4.0  # ~4 chars/sec spoken
+        share = speak / args.duration
+        if share > 0.40:
+            warnings.append(f"台词估算 {speak:.0f}s，占 {share:.0%}，超过40%。砍台词或延时长。")
+        else:
+            warnings.append(f"台词估算 {speak:.0f}s，占 {share:.0%}，在40%内。")
     if args.mode:
         warnings.extend(density_checks(text, args.duration, args.mode))
     warnings.extend(continuity_checks(text, args.mode))
     warnings.extend(defect_registry_checks(text, args.mode))
+    if args.assets == 0:
+        warnings = [w for w in warnings if "绑定" not in w and "D04/D09" not in w]
+        warnings.append("纯文生模式：无资产，脸与空间靠文字锁，预期漂移高于有资产，只用于试方向。")
 
     for item in errors:
         print(f"ERROR: {item}")
