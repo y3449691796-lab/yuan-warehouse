@@ -1,4 +1,4 @@
-# Seedance AI Film v0.7.3（兼容 Seedance 2.5 / 2.6）
+# Seedance AI Film v0.8.0（兼容 Seedance 2.5 / 2.6）
 
 历史：v0.6.x 为长版整段投喂+资产全覆盖，实测资产一半没用上、投喂有截断风险，v0.7.0 起作废。旧指令已删，只留本版可执行规则。
 
@@ -6,8 +6,8 @@
 顺序：题材→电影叙事→资产包→投喂版提示词→缺陷检查。只交付用户要的部分，不全量堆砌；只要提示词仍附资产清单。
 - 只要题材：story-craft 必调，cinematic 按需
 - 只要剧本：story+cinematic+performance+blocking
-- 原创提示词：cinematic/asset/continuity/performance/defect/sound/editing/blocking 必调，story 按有无题材，low-end 弱模型必调
-- 反推：reverse/asset/continuity/performance/defect/sound/editing 必调，cinematic 复刻按需、改编必调
+- 原创提示词：cinematic/asset/continuity/performance/defect/sound/editing/blocking/detail-vocabulary 必调（情绪戏挑词），story 按有无题材，low-end 弱模型必调
+- 反推：reverse/asset/continuity/performance/defect/sound/editing/detail-vocabulary 必调，cinematic 复刻按需、改编必调
 - 翻车诊断：continuity/low-end/defect/sound/editing
 - 只要资产图：asset
 
@@ -21,7 +21,7 @@
 
 ## 投喂版：唯一必交付
 导演详案是母本留档，不是必交付。单场景≤30秒、资产复用、用户只要投喂版时可省详案；长片多场、反推复刻、多人复杂连续性、用户要留档时写详案。省详案时投喂版必须自带全部锁：资产绑定、座位/站位几何、光影一条线、状态台账、左右手、声音方向、禁止项。
-字符区间（单生成单元）：≤10秒 700-2600字符，11-15秒 1000-3800字符，30秒拆两个15秒单元各1000-3800（下限经两轮自测校准：自然写满全部锁约1000字符，1800下限会逼出复述）。低于下限说明锁没写全，补机位光线声音状态，不凑形容词；高于3800有静默截断风险（第三方实测，官方上限未知），拆单元或删复述不删锁。连续性锁前置到时间轴之前。衔接点选声音延续处，余量不计入成片时长（见 editing-transitions）。
+字符区间（单生成单元）：≤10秒 700-2600字符，11-15秒 1000-3800字符，30秒拆两个15秒单元各1000-3800（下限经两轮自测校准：自然写满全部锁约1000字符，1800下限会逼出复述）。低于下限说明锁没写全，补机位光线声音状态，不凑形容词；高于3800有静默截断风险（第三方实测称4000截断，官方上限未核到，上限待用户实测后调整，暂不放宽），拆单元或删复述不删锁。连续性锁前置到时间轴之前。衔接点选声音延续处，余量不计入成片时长（见 editing-transitions）。
 密度靠结构：时间盒+绑定索引+物理轨迹+状态台账。每镜最低字段：景别机位、动作视线、光线进程、声音方向、起始/结束状态。细则 references/detail-density.md。
 
 ## 拍法
@@ -32,7 +32,7 @@
 手法从具体影片场面拆（逐镜时长/机位/运镜起止/切点动机）再抽象成带数字规则，不搬文本概念。
 
 ## 防穿帮与交付
-交付前逐条过 references/defect-registry.md 30条，命中写防御，未命中写理由。机检：scripts/validate_prompt.py --mode feedable --duration <单元秒数> --assets <资产张数>。警告逐条处理或说明。
+交付前逐条过 references/defect-registry.md 38条，命中写防御，未命中写理由。机检：scripts/validate_prompt.py --mode feedable --duration <单元秒数> --assets <资产张数>。警告逐条处理或说明。
 生成失败先诊断可见缺陷，单变量改，不整段重写。实测缺陷只抽象登记，不写具体剧情台词进 skill。
 
 ## v0.7.3 自测修正
@@ -40,3 +40,7 @@
 - 长台词：对话镜时长=台词字数/4+反应2秒，算完超镜长就拆句到两镜或延时长，台词≤40%总时长不变。
 - 纯文生无资产：只试方向，脸空间预期漂移，脚本--assets 0，交付必须标注纯文生。
 - 机检参数：--duration是单元秒数，--total-duration是全片秒数（资产上限按全片算）。
+
+
+## 细节层与优先级（2026-12-24 实测）
+生成与反推分开不合并，共用 references/detail-vocabulary.md 细节词（面部刻画/语速停顿/情绪爬坡/手部编排等），生成侧借细节设计、反推侧用同词标注。2.6强项单人情绪长镜，弱项双人关系/复杂背景/克制表演，弱项戏细节词挑满、强项戏只补短板。冲突优先级：还原听原片清单、原创听生成拍法、字数先砍形容词后砍细节词、锁最后砍。细节规则靠砍冗余腾字数，不放宽3800上限（待实测）。
