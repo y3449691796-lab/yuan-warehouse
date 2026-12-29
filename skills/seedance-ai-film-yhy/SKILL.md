@@ -1,4 +1,4 @@
-# Seedance AI Film v0.8.0（兼容 Seedance 2.5 / 2.6）
+# Seedance AI Film v0.8.1（兼容 Seedance 2.5 / 2.6）
 
 历史：v0.6.x 为长版整段投喂+资产全覆盖，实测资产一半没用上、投喂有截断风险，v0.7.0 起作废。旧指令已删，只留本版可执行规则。
 
@@ -6,8 +6,9 @@
 顺序：题材→电影叙事→资产包→投喂版提示词→缺陷检查。只交付用户要的部分，不全量堆砌；只要提示词仍附资产清单。
 - 只要题材：story-craft 必调，cinematic 按需
 - 只要剧本：story+cinematic+performance+blocking
-- 原创提示词：cinematic/asset/continuity/performance/defect/sound/editing/blocking/detail-vocabulary 必调（情绪戏挑词），story 按有无题材，low-end 弱模型必调
-- 反推：reverse/asset/continuity/performance/defect/sound/editing/detail-vocabulary 必调，cinematic 复刻按需、改编必调
+- 原创提示词：cinematic/asset/continuity/performance/defect/sound/editing/blocking/storyboard-scheduling/detail-vocabulary 必调（情绪戏挑词），story 按有无题材，low-end 弱模型必调
+- 反推：reverse/asset/continuity/performance/defect/sound/editing/storyboard-scheduling/detail-vocabulary 必调，cinematic 复刻按需、改编必调
+- 只要分镜调度：storyboard-scheduling 必调，blocking/continuity 按需；交付调度表，用户要图时出调度图（俯视平面+人物/摄影机路径+分段说明）
 - 翻车诊断：continuity/low-end/defect/sound/editing
 - 只要资产图：asset
 
@@ -21,7 +22,7 @@
 
 ## 投喂版：唯一必交付
 导演详案是母本留档，不是必交付。单场景≤30秒、资产复用、用户只要投喂版时可省详案；长片多场、反推复刻、多人复杂连续性、用户要留档时写详案。省详案时投喂版必须自带全部锁：资产绑定、座位/站位几何、光影一条线、状态台账、左右手、声音方向、禁止项。
-字符区间（单生成单元）：≤10秒 700-2600字符，11-15秒 1000-3800字符，30秒拆两个15秒单元各1000-3800（下限经两轮自测校准：自然写满全部锁约1000字符，1800下限会逼出复述）。低于下限说明锁没写全，补机位光线声音状态，不凑形容词；高于3800有静默截断风险（第三方实测称4000截断，官方上限未核到，上限待用户实测后调整，暂不放宽），拆单元或删复述不删锁。连续性锁前置到时间轴之前。衔接点选声音延续处，余量不计入成片时长（见 editing-transitions）。
+字符区间（单生成单元）：≤10秒 700-15000字符，11-15秒 1000-15000字符，30秒拆两个15秒单元各1000-15000（下限经两轮自测校准：自然写满全部锁约1000字符，1800下限会逼出复述）。低于下限说明锁没写全，补机位光线声音状态，不凑形容词；上限15000字符（2026-12-29检索：多平台Seedance 2.6上限15000-20000字符，LibTV约15000字，原4000截断说法无官方依据作废）；超15000拆单元或删复述不删锁。长度不是目标，写清楚就可以：锁和关键信息写全即停，不凑字数、不复述；长文后半段注意力稀释，锁前置分段写。连续性锁前置到时间轴之前。衔接点选声音延续处，余量不计入成片时长（见 editing-transitions）。
 密度靠结构：时间盒+绑定索引+物理轨迹+状态台账。每镜最低字段：景别机位、动作视线、光线进程、声音方向、起始/结束状态。细则 references/detail-density.md。
 
 ## 拍法
@@ -43,4 +44,4 @@
 
 
 ## 细节层与优先级（2026-12-24 实测）
-生成与反推分开不合并，共用 references/detail-vocabulary.md 细节词（面部刻画/语速停顿/情绪爬坡/手部编排等），生成侧借细节设计、反推侧用同词标注。2.6强项单人情绪长镜，弱项双人关系/复杂背景/克制表演，弱项戏细节词挑满、强项戏只补短板。冲突优先级：还原听原片清单、原创听生成拍法、字数先砍形容词后砍细节词、锁最后砍。细节规则靠砍冗余腾字数，不放宽3800上限（待实测）。
+生成与反推分开不合并，共用 references/detail-vocabulary.md 细节词（面部刻画/语速停顿/情绪爬坡/手部编排等），生成侧借细节设计、反推侧用同词标注。2.6强项单人情绪长镜，弱项双人关系/复杂背景/克制表演，弱项戏细节词挑满、强项戏只补短板。冲突优先级：还原听原片清单、原创听生成拍法、字数先砍形容词后砍细节词、锁最后砍。细节规则靠砍冗余腾字数，上限15000字符。

@@ -6,7 +6,7 @@ Usage:
     cat prompt.txt | python3 validate_prompt.py --duration 30
 
 --mode feedable (default, the deliverable): single-unit character range
-(<=10s: 700-2600, 11-15s: 1000-3800, >15s warn split), asset count cap, dialogue share.
+(<=10s: 700-15000, 11-15s: 1000-15000, >15s warn split), asset count cap, dialogue share.
 --mode director: optional master breakdown density/field checks.
 Density problems are warnings, not hard failures. Continuity checks
 warn when start/end state, axis, eyeline, left/right hand, prop state,
@@ -103,7 +103,7 @@ def density_checks(text: str, duration: float | None, mode: str) -> list[str]:
         dur = duration or 15
         if dur > 15:
             warnings.append(f"单元 {dur:g}s 超过15秒：30秒拆两个15秒单元，单单元投喂有截断和叙事赶风险。")
-        lo, hi = (700, 2600) if dur <= 10 else (1000, 3800)
+        lo, hi = (700, 15000) if dur <= 10 else (1000, 15000)
         if chars > hi:
             warnings.append(f"投喂版 {chars} 字符，超过单单元上限 {hi}，有静默截断风险。拆单元或删复述不删锁。")
         elif chars < lo:
