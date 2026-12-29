@@ -1,6 +1,6 @@
 # 照片反推 + 细致化生图 skill (photo-reverse-yhy v0.1.0)
 
-给一张照片，拆出能复刻的生图提示词；或原创细致化生图。服务生图模型（GPT Image 2 / Seedream 5.5 / Nano Banana 3），与 Seedance 视频系统分开。
+给一张照片，拆出能复刻的生图提示词；或原创细致化生图。服务生图模型（GPT Image 2 / Seedream 5.5 / Nano Banana 3）
 
 ## 两个模块
 
