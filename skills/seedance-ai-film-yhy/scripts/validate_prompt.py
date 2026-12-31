@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Mechanical checks for a Seedance prompt (v0.8.0).
+"""Mechanical checks for a Seedance prompt (v0.8.2).
 
 Usage:
     python3 validate_prompt.py prompt.txt --duration 15 --assets 4  # duration=单元秒数
     cat prompt.txt | python3 validate_prompt.py --duration 30
 
---mode feedable (default, the deliverable): single-unit character range
-(no floor, cap 15000), dialogue share.
+--mode feedable (default, the deliverable): single-unit character cap
+(no floor, cap 15000). Asset count and dialogue share are reported as
+numbers/reference only (v0.8.2: no asset cap, dialogue share set by the
+scene), never judged as over-limit.
 --mode director: optional master breakdown density/field checks.
 Density problems are warnings, not hard failures. Continuity checks
 warn when start/end state, axis, eyeline, left/right hand, prop state,
@@ -135,7 +137,7 @@ def continuity_checks(text: str, mode: str | None) -> list[str]:
             window = text[max(0, m.start() - 60): m.end() + 60]
             hits = sum(1 for h in SIGNAL_HINTS if h in window)
             if hits < 2:
-                warnings.append(f"情绪词「{word}」附近具体信号不足（视线/嘴角/呼吸/手指等至少 3 个），落到可拍信号再交付。")
+                warnings.append(f"情绪词「{word}」附近具体信号不足（视线/嘴角/呼吸/手指等至少 2 个），落到可拍信号再交付。")
                 break
     return warnings
 
@@ -178,12 +180,12 @@ def defect_registry_checks(text: str, mode: str | None) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.8.0")
+    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.8.2")
     parser.add_argument("path", nargs="?", help="Prompt text file, or stdin when omitted")
     parser.add_argument("--duration", type=float, help="Expected total duration in seconds")
     parser.add_argument("--mode", choices=["director", "feedable"], default="feedable", help="feedable = deliverable unit (default); director = optional master")
-    parser.add_argument("--assets", type=int, help="Asset image count for cap check")
-    parser.add_argument("--total-duration", type=float, help="Full film duration for asset cap (unit split)")
+    parser.add_argument("--assets", type=int, help="Asset image count (reported only; v0.8.2 sets no asset cap)")
+    parser.add_argument("--total-duration", type=float, help="Full film duration (kept for compatibility; no longer used for an asset cap)")
     args = parser.parse_args()
 
     text = open(args.path, encoding="utf-8").read() if args.path else sys.stdin.read()
@@ -224,19 +226,25 @@ def main() -> int:
         if len(line) > 60:
             warnings.append(f"台词较长（{len(line)} 字），确认时长装得下：{line[:24]}…")
 
-    if args.assets is not None and args.duration:
-        cap = 4 if (args.total_duration or args.duration) <= 15 else 6
-        if args.assets > cap:
-            warnings.append(f"资产 {args.assets} 张，超过 {args.duration:g}s 上限 {cap} 张。按主体计数砍，角度表情光影交给提示词。")
-        else:
-            warnings.append(f"资产 {args.assets} 张，在上限 {cap} 张内。")
+    if args.assets is not None:
+        # v0.8.2: no asset cap. Report the count only; whether each asset
+        # earns its place is judged by the three gates in asset-package.md.
+        warnings.append(
+            f"资产 {args.assets} 张（v0.8.2 不设张数上限，仅报告数值）。"
+            "逐张确认过三关：删了会穿帮、投喂版点名用途、本身能生成干净。"
+        )
     if lines and args.duration:
         speak = sum(len(l) for l in lines) / 4.0  # ~4 chars/sec spoken
         share = speak / args.duration
+        # v0.8.2: dialogue share is set by the scene, not a hard line.
+        # 40% is kept only as the old reference line for a sanity check.
         if share > 0.40:
-            warnings.append(f"台词估算 {speak:.0f}s，占 {share:.0%}，超过40%。砍台词或延时长。")
+            warnings.append(
+                f"台词估算 {speak:.0f}s，占 {share:.0%}（仅报告数值；高于旧版40%参考线，"
+                "占比按戏定，确认停顿/动作/反应留白够不够，不够再拆句或延时长）。"
+            )
         else:
-            warnings.append(f"台词估算 {speak:.0f}s，占 {share:.0%}，在40%内。")
+            warnings.append(f"台词估算 {speak:.0f}s，占 {share:.0%}（仅报告数值，占比按戏定）。")
     if args.mode:
         warnings.extend(density_checks(text, args.duration, args.mode))
     warnings.extend(continuity_checks(text, args.mode))

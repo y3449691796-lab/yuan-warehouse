@@ -27,6 +27,7 @@
 - `SKILL.md` 入口与硬规则
 - `references/photo-reverse.md` 照片反推流程
 - `references/image-generation.md` 细致化生图流程
+- `references/asset-binding-and-reduction.md` 换人绑定与进 Seedance 前的资产减负（自带摘录，独立可用）
 
 ## 许可
 

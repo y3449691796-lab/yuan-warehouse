@@ -1,3 +1,8 @@
+---
+name: seedance-ai-film-yhy
+description: Seedance 2.5/2.6（即梦/Dreamina）视频提示词导演 skill：用户要原创生成 Seedance 投喂版提示词、给参考视频要反推复刻或改编、给现有提示词或翻车片段要优化审计、要分镜调度表/调度图、或只要资产图清单时使用。输出资产清单、能直接投喂的提示词与穿帮检查。单张照片反推、原创生图提示词（定妆/场景母版/剧照等静态图）不触发本 skill，走 photo-reverse-yhy；与 Seedance 视频无关的普通聊天不触发。
+---
+
 # Seedance AI Film v0.8.2（兼容 Seedance 2.5 / 2.6）
 
 ## 总原则（2026-12-29）
@@ -20,8 +25,9 @@
 - 原创提示词：storyboard-scheduling（硬性标准）+asset+defect 必调；cinematic/continuity/performance/sound/editing/blocking/detail-vocabulary 按戏挑（情绪戏挑细节词，对话戏挑站位声音）；story 按有无题材；low-end 只在真用弱模型时调，旗舰版不调
 - 反推：reverse/asset/continuity/defect/sound/editing/detail-vocabulary 必调；storyboard-scheduling 只借调度表格式，硬性/放宽与发散补全不带入拆解层；cinematic 仅改编时调，复刻不调
 - 只要分镜调度：storyboard-scheduling 必调，blocking/continuity 按需；交付调度表，用户要图时出调度图（俯视平面+人物/摄影机路径+分段说明）
-- 翻车诊断：continuity/low-end/defect/sound/editing
+- 翻车诊断：continuity/low-end/defect/sound/editing/troubleshooting
 - 只要资产图：asset
+- 规格与格式按需调：model-specs（2.5 规格速查）、model-specs-2-6（2.6 第三方规格与投喂防御，未验证项已标注）、output-template（输入/输出结构）、prompt-formulas（四段式/延长/编辑/首尾帧公式）、troubleshooting（翻车故障排查）。这五份是现行参考，与本文件冲突时以本文件 v0.8.2 规则为准
 
 ## 时长与镜数
 镜数由节拍和信息量决定，不由秒数决定：对话戏少镜、动作追逃多镜、蒙太奇更多。判断标准是每镜信息量够不够、切点有没有动机、叙事赶不赶，不预设镜数上限。反转剧情建议25-30秒起，对话镜建议5秒起，反应镜2-4秒；用户给了时长调度听用户的，装不下直接指出给替代，不默默压缩。
