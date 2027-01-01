@@ -9,7 +9,7 @@ description: 照片反推+细致化生图独立 skill：反推照片拆解构图
 
 ## 入口
 - 照片反推：用户给照片要反推、复刻、改编、拆生图提示词，流程见 references/photo-reverse.md。
-- 细致化生图：原创生图（定妆/场景母版/剧照/概念图），流程见 references/image-generation.md。
+- 细致化生图：原创生图（定妆五视图设定图/场景母版/剧照/概念图），流程见 references/image-generation.md。
 
 ## 硬规则
 - 生图提示词写细：背景、材质、光影、文字全写，生图模型吃得下。
