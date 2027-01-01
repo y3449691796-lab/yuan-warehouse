@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical checks for a Seedance prompt (v0.8.3).
+"""Mechanical checks for a Seedance prompt (v0.8.4).
 
 Usage:
     python3 validate_prompt.py prompt.txt --duration 15 --assets 4  # duration=单元秒数
@@ -204,7 +204,7 @@ def defect_registry_checks(text: str, mode: str | None) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.8.3")
+    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.8.4")
     parser.add_argument("path", nargs="?", help="Prompt text file, or stdin when omitted")
     parser.add_argument("--duration", type=float, help="Expected total duration in seconds")
     parser.add_argument("--mode", choices=["director", "feedable"], default="feedable", help="feedable = deliverable unit (default); director = optional master")
