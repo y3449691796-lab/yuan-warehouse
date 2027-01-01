@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Mechanical checks for a Seedance prompt (v0.8.2).
+"""Mechanical checks for a Seedance prompt (v0.8.3).
 
 Usage:
     python3 validate_prompt.py prompt.txt --duration 15 --assets 4  # duration=单元秒数
     cat prompt.txt | python3 validate_prompt.py --duration 30
 
---mode feedable (default, the deliverable): single-unit character cap
-(no floor, cap 15000). Asset count and dialogue share are reported as
-numbers/reference only (v0.8.2: no asset cap, dialogue share set by the
-scene), never judged as over-limit.
+--mode feedable (default, the deliverable): single-unit density band
+200-330 chars/sec (15s: 3000-5000, 30s: 6000-10000), hard cap 15000.
+Below the band floor warns density不足 (补字段细节, not padding);
+above the band ceiling warns about attention dilution. Without a
+positive --duration only the 15000 hard cap is checked. Asset count
+and dialogue share are reported as numbers/reference only (no asset
+cap, dialogue share set by the scene), never judged as over-limit.
 --mode director: optional master breakdown density/field checks.
 Density problems are warnings, not hard failures. Continuity checks
 warn when start/end state, axis, eyeline, left/right hand, prop state,
@@ -104,9 +107,30 @@ def density_checks(text: str, duration: float | None, mode: str) -> list[str]:
     elif mode == "feedable":
         hi = 15000
         if chars > hi:
-            warnings.append(f"投喂版 {chars} 字符，超过上限 {hi}。删复述不删硬性标准。")
+            warnings.append(f"投喂版 {chars} 字符，超过硬上限 {hi}。删复述不删硬性标准。")
+        elif duration and duration > 0:
+            floor = int(duration * 200)
+            ceiling = int(duration * 330)
+            if chars < floor:
+                warnings.append(
+                    f"投喂版密度不足：{chars} 字符，{duration:g}s 区间 {floor}-{ceiling} 字"
+                    f"（每秒200-330字）。补字段细节（机位/动作/表情/光线/声音）到下限以上，不凑形容词不复述。"
+                )
+            elif chars > ceiling:
+                warnings.append(
+                    f"投喂版 {chars} 字符，高于 {duration:g}s 区间上限 {ceiling} 字"
+                    f"（每秒200-330字）。删复述防注意力稀释，不删连续性锁。"
+                )
+            else:
+                warnings.append(
+                    f"投喂版密度：{chars} 字符，约 {chars / duration:.0f} 字/秒，"
+                    f"在 {duration:g}s 区间 {floor}-{ceiling} 字内。"
+                )
         else:
-            warnings.append(f"投喂版 {chars} 字符，上限 {hi} 内，无下限。")
+            warnings.append(
+                f"投喂版 {chars} 字符，硬上限 {hi} 内；未给 --duration，"
+                "密度区间（每秒200-330字）未机检，传 --duration <单元秒数> 再查。"
+            )
     return warnings
 
 
@@ -180,11 +204,11 @@ def defect_registry_checks(text: str, mode: str | None) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.8.2")
+    parser = argparse.ArgumentParser(description="Validate a Seedance prompt v0.8.3")
     parser.add_argument("path", nargs="?", help="Prompt text file, or stdin when omitted")
     parser.add_argument("--duration", type=float, help="Expected total duration in seconds")
     parser.add_argument("--mode", choices=["director", "feedable"], default="feedable", help="feedable = deliverable unit (default); director = optional master")
-    parser.add_argument("--assets", type=int, help="Asset image count (reported only; v0.8.2 sets no asset cap)")
+    parser.add_argument("--assets", type=int, help="Asset image count (reported only; no asset cap)")
     parser.add_argument("--total-duration", type=float, help="Full film duration (kept for compatibility; no longer used for an asset cap)")
     args = parser.parse_args()
 
@@ -227,16 +251,16 @@ def main() -> int:
             warnings.append(f"台词较长（{len(line)} 字），确认时长装得下：{line[:24]}…")
 
     if args.assets is not None:
-        # v0.8.2: no asset cap. Report the count only; whether each asset
+        # No asset cap (since v0.8.2). Report the count only; whether each asset
         # earns its place is judged by the three gates in asset-package.md.
         warnings.append(
-            f"资产 {args.assets} 张（v0.8.2 不设张数上限，仅报告数值）。"
+            f"资产 {args.assets} 张（不设张数上限，仅报告数值）。"
             "逐张确认过三关：删了会穿帮、投喂版点名用途、本身能生成干净。"
         )
     if lines and args.duration:
         speak = sum(len(l) for l in lines) / 4.0  # ~4 chars/sec spoken
         share = speak / args.duration
-        # v0.8.2: dialogue share is set by the scene, not a hard line.
+        # Dialogue share is set by the scene, not a hard line (since v0.8.2).
         # 40% is kept only as the old reference line for a sanity check.
         if share > 0.40:
             warnings.append(
